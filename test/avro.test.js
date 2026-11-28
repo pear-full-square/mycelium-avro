@@ -47,7 +47,7 @@ test('a name is its URI, exact both ways; its core type and its variant', (t) =>
   t.is(avro.uriOf('haiccing.basePackageRuntime.request.done.request'), 'haiccing/base-package-runtime/request/done/request')
   t.is(avro.uriOf('org.apache.avro.Thing_1'), null, 'a name from elsewhere: no URI')
   t.is(avro.uriOf('Plain'), null)
-  t.exception(() => avro.fullnameOf('haiccing/node-1/x'), /data name/, 'a segment that is no data name')
+  t.exception(() => avro.fullnameOf('haiccing/peer-1/x'), /data name/, 'a segment that is no data name')
   t.alike(avro.partsOf('haiccing.basePackageRns.logEntry'), { type: 'logEntry', variant: 'haiccing.basePackageRns' }, 'the name the core type, the namespace its variant')
   t.alike(avro.partsOf('plain'), { type: 'plain', variant: null })
 })
