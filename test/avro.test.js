@@ -65,6 +65,15 @@ test('a value checked against a type: a JSON value is one; where it is not, said
   t.alike(valid(typeOf('long'), 7), { valid: true }, 'a plain type')
 })
 
+test('a value checked for compatibility: read as the type by AVRO\'s resolution, a field it does not name skipped, one missing from its default; otherwise as valid', (t) => {
+  const type = typeOf(ANSWER)
+  t.alike(avro.compatible(type, { help: 'h', answer: [], more: 1 }), { valid: true }, 'a field the type does not name: skipped, compatible (valid refuses it)')
+  t.alike(avro.compatible(typeOf({ type: 'record', name: 'a.Outer', fields: [{ name: 'inner', type: ANSWER }] }), { inner: { help: 'h', answer: [], extra: true } }), { valid: true }, 'all the way down')
+  t.alike(avro.compatible(type, { help: 'h', answer: [] }), { valid: true }, 'one missing that has a default: from its default')
+  t.alike(avro.compatible(type, { help: 5, answer: ['x', 2], more: 1 }), { valid: false, problems: [{ at: 'help', expected: 'string' }, { at: 'answer/1', expected: 'string' }] }, 'a field of the wrong type: not compatible, each place said, as valid says it')
+  t.alike(avro.compatible(type, { answer: [] }).problems.map(p => p.at), ['help'], 'one missing with no default: not compatible')
+})
+
 test('a JSON value written as one type, read as another: the writer\'s extra skipped, the reader\'s missing from its default, numbers widened', (t) => {
   const writer = typeOf(ANSWER)
   const reader = typeOf({ type: 'record', name: 'org.other.help', fields: [{ name: 'help', type: 'string' }, { name: 'lines', type: 'long', default: 3 }, { name: 'answer', type: { type: 'array', items: 'string' } }] })
