@@ -123,6 +123,23 @@ test('the logical types: json, any JSON value in memory; timestamp-millis, its I
   t.absent(valid(form, { args: 1, at: 'not a time' }).valid, 'a timestamp that is none: not valid')
 })
 
+test('a json subtype: the record form keeps its name, so two subtypes have distinct fingerprints; its of outside the contract; in AVRO\'s binary a string\'s bytes; a headers map of json, through AVRO and back', (t) => {
+  const named = {}
+  const form = (name, more = {}) => ({ type: 'record', logicalType: 'json', name, doc: 'a JSON value', ...more, fields: [{ name: 'text', type: 'string', doc: 'its JSON text' }] })
+  const base = typeOf(form('haiccing.basePackageRuntime.json'), named)
+  const valueType = typeOf(form('haiccing.basePackageRuntime.valueType.json', { of: 'avro/string' }), named)
+  t.alike([avro.wholeOf(base).name, avro.wholeOf(valueType).name], ['haiccing.basePackageRuntime.json', 'haiccing.basePackageRuntime.valueType.json'], 'the name by wholeOf: kept, each its own')
+  t.is(base.name, undefined, 'a logical type\'s own name: none (wholeOf names it)')
+  t.not(avro.fingerprint(base), avro.fingerprint(valueType), 'two subtypes, distinct fingerprints: the name tells them apart')
+  t.absent(avro.contractOf(valueType).includes('"of"'), 'of: outside the contract form, so the fingerprint')
+  t.is(avro.fingerprint(valueType), avro.fingerprint(typeOf(form('haiccing.basePackageRuntime.valueType.json'), {})), 'the same with or without its of')
+  t.alike([...valueType.toBuffer('haiccing/base-package-runtime/request')], [...avro.primitiveOf('avro/string').toBuffer(JSON.stringify('haiccing/base-package-runtime/request'))], 'in AVRO\'s binary: its JSON text, byte for byte a string\'s')
+  const record = typeOf({ type: 'record', name: 'haiccing.basePackageRuntime.record', doc: 'a container', fields: [{ name: 'headers', type: { type: 'map', values: 'haiccing.basePackageRuntime.json' }, default: {}, doc: 'its metadata' }] }, named)
+  const value = { headers: { valueType: 'haiccing/base-package-runtime/request', other: { any: [1, null, 'two'] } } }
+  t.alike(valid(record, value), { valid: true }, 'headers: a map of json, any JSON value a header')
+  t.alike(plain(record.fromBuffer(record.toBuffer(value))), value, 'headers through AVRO\'s binary and back: the same')
+})
+
 test('base64: bytes as base64 text in memory and in JSON, strictly; part of a schema\'s identity', (t) => {
   const plainBytes = { type: 'record', name: 'haiccing.x.blob', fields: [{ name: 'content', type: ['null', 'bytes'], default: null }] }
   const encoded = { ...plainBytes, fields: [{ name: 'content', type: ['null', { type: 'bytes', logicalType: 'base64' }], default: null }] }
