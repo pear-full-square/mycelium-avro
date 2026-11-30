@@ -47,7 +47,7 @@ test('a name is its URI, exact both ways; its core type and its variant', (t) =>
   t.is(avro.uriOf('haiccing.basePackageRuntime.request.done.request'), 'haiccing/base-package-runtime/request/done/request')
   t.is(avro.uriOf('org.apache.avro.Thing_1'), null, 'a name from elsewhere: no URI')
   t.is(avro.uriOf('Plain'), null)
-  t.exception(() => avro.fullnameOf('haiccing/node-1/x'), /data name/, 'a segment that is no data name')
+  t.exception(() => avro.fullnameOf('haiccing/peer-1/x'), /data name/, 'a segment that is no data name')
   t.alike(avro.partsOf('haiccing.basePackageRns.logEntry'), { type: 'logEntry', variant: 'haiccing.basePackageRns' }, 'the name the core type, the namespace its variant')
   t.alike(avro.partsOf('plain'), { type: 'plain', variant: null })
 })
@@ -63,6 +63,15 @@ test('a value checked against a type: a JSON value is one; where it is not, said
   t.alike(valid(type, { help: 'h', answer: [], more: 1 }), { valid: false, problems: [{ at: '', expected: 'haiccing.basePackageHelp.annotateAnswer' }] }, 'strict: a field the type does not name: not valid, the record said')
   t.alike(valid(typeOf({ type: 'record', name: 'a.Outer', fields: [{ name: 'inner', type: ANSWER }] }), { inner: { help: 'h', answer: [], extra: true } }).problems.map(p => p.at), ['inner'], 'strict all the way down: the place said')
   t.alike(valid(typeOf('long'), 7), { valid: true }, 'a plain type')
+})
+
+test('a value checked for compatibility: read as the type by AVRO\'s resolution, a field it does not name skipped, one missing from its default; otherwise as valid', (t) => {
+  const type = typeOf(ANSWER)
+  t.alike(avro.compatible(type, { help: 'h', answer: [], more: 1 }), { valid: true }, 'a field the type does not name: skipped, compatible (valid refuses it)')
+  t.alike(avro.compatible(typeOf({ type: 'record', name: 'a.Outer', fields: [{ name: 'inner', type: ANSWER }] }), { inner: { help: 'h', answer: [], extra: true } }), { valid: true }, 'all the way down')
+  t.alike(avro.compatible(type, { help: 'h', answer: [] }), { valid: true }, 'one missing that has a default: from its default')
+  t.alike(avro.compatible(type, { help: 5, answer: ['x', 2], more: 1 }), { valid: false, problems: [{ at: 'help', expected: 'string' }, { at: 'answer/1', expected: 'string' }] }, 'a field of the wrong type: not compatible, each place said, as valid says it')
+  t.alike(avro.compatible(type, { answer: [] }).problems.map(p => p.at), ['help'], 'one missing with no default: not compatible')
 })
 
 test('a JSON value written as one type, read as another: the writer\'s extra skipped, the reader\'s missing from its default, numbers widened', (t) => {
@@ -85,16 +94,16 @@ test('is and is-like, one mechanism: a core type\'s variant read as AVRO is; a d
   const line = { type: 'record', name: 'splectral.baseComponentLogViewer.line', fields: [{ name: 'timestamp', type: 'long' }, { name: 'uri', type: 'string' }, { name: 'output', type: ['null', 'string'], default: null }] }
   const variant = { ...line, name: 'splectral.baseComponentLogViewer.logEntry' }
   const writer = typeOf(entry)
-  const value = { key: 'k', timestamp: 5, uri: 'swarm-1/node-2', output: 'ok' }
+  const value = { key: 'k', timestamp: 5, uri: 'swarm-1/peer-2', output: 'ok' }
   t.ok(is(writer, typeOf(variant)).is, 'is: one core type (logEntry), another variant (its namespace): read as AVRO reads it')
   t.alike(isLike(writer, typeOf(variant)).aliases, {}, 'no alias generated for a variant')
-  t.alike(plain(readAs(writer, typeOf(variant), value, { like: false })), { timestamp: 5, uri: 'swarm-1/node-2', output: 'ok' }, 'the variant reads it, key skipped')
+  t.alike(plain(readAs(writer, typeOf(variant), value, { like: false })), { timestamp: 5, uri: 'swarm-1/peer-2', output: 'ok' }, 'the variant reads it, key skipped')
   t.absent(is(writer, typeOf(line)).is, 'is: not the same core type')
   t.exception(() => readAs(writer, typeOf(line), value, { like: false }), 'read as is: refused')
   const like = isLike(writer, typeOf(line))
   t.ok(like.like, 'is-like: the same thing, with less detail')
   t.alike(like.aliases, { 'splectral.baseComponentLogViewer.line': ['haiccing.basePackageRns.logEntry'] }, 'the aliases generated for the read, said with the answer')
-  t.alike(plain(readAs(writer, typeOf(line), value)), { timestamp: 5, uri: 'swarm-1/node-2', output: 'ok' }, 'read as the line: key skipped')
+  t.alike(plain(readAs(writer, typeOf(line), value)), { timestamp: 5, uri: 'swarm-1/peer-2', output: 'ok' }, 'read as the line: key skipped')
   t.ok(is(writer, typeOf({ ...entry, fields: [...entry.fields, { name: 'more', type: 'int', default: 0 }] })).is, 'is: a version of the same type, evolved within the rules')
   t.ok(is(writer, typeOf({ ...line, aliases: ['haiccing.basePackageRns.logEntry'] })).is, 'is: a declared alias')
   const box = typeOf({ type: 'record', name: 'a.Box', fields: [{ name: 'in', type: ['null', { type: 'record', name: 'a.Small', fields: [{ name: 'x', type: 'int' }] }] }] })
@@ -112,6 +121,23 @@ test('the logical types: json, any JSON value in memory; timestamp-millis, its I
   t.alike(plain(readAs(form, form, value)), value, 'through AVRO and back: the same')
   t.alike(plain(json.fromBuffer(json.toBuffer([1, { a: null }]))), [1, { a: null }], 'json: any JSON value')
   t.absent(valid(form, { args: 1, at: 'not a time' }).valid, 'a timestamp that is none: not valid')
+})
+
+test('a json subtype: the record form keeps its name, so two subtypes have distinct fingerprints; its of outside the contract; in AVRO\'s binary a string\'s bytes; a headers map of json, through AVRO and back', (t) => {
+  const named = {}
+  const form = (name, more = {}) => ({ type: 'record', logicalType: 'json', name, doc: 'a JSON value', ...more, fields: [{ name: 'text', type: 'string', doc: 'its JSON text' }] })
+  const base = typeOf(form('haiccing.basePackageRuntime.json'), named)
+  const valueType = typeOf(form('haiccing.basePackageRuntime.valueType.json', { of: 'avro/string' }), named)
+  t.alike([avro.wholeOf(base).name, avro.wholeOf(valueType).name], ['haiccing.basePackageRuntime.json', 'haiccing.basePackageRuntime.valueType.json'], 'the name by wholeOf: kept, each its own')
+  t.is(base.name, undefined, 'a logical type\'s own name: none (wholeOf names it)')
+  t.not(avro.fingerprint(base), avro.fingerprint(valueType), 'two subtypes, distinct fingerprints: the name tells them apart')
+  t.absent(avro.contractOf(valueType).includes('"of"'), 'of: outside the contract form, so the fingerprint')
+  t.is(avro.fingerprint(valueType), avro.fingerprint(typeOf(form('haiccing.basePackageRuntime.valueType.json'), {})), 'the same with or without its of')
+  t.alike([...valueType.toBuffer('haiccing/base-package-runtime/request')], [...avro.primitiveOf('avro/string').toBuffer(JSON.stringify('haiccing/base-package-runtime/request'))], 'in AVRO\'s binary: its JSON text, byte for byte a string\'s')
+  const record = typeOf({ type: 'record', name: 'haiccing.basePackageRuntime.record', doc: 'a container', fields: [{ name: 'headers', type: { type: 'map', values: 'haiccing.basePackageRuntime.json' }, default: {}, doc: 'its metadata' }] }, named)
+  const value = { headers: { valueType: 'haiccing/base-package-runtime/request', other: { any: [1, null, 'two'] } } }
+  t.alike(valid(record, value), { valid: true }, 'headers: a map of json, any JSON value a header')
+  t.alike(plain(record.fromBuffer(record.toBuffer(value))), value, 'headers through AVRO\'s binary and back: the same')
 })
 
 test('base64: bytes as base64 text in memory and in JSON, strictly; part of a schema\'s identity', (t) => {
