@@ -50,11 +50,10 @@ isLike(writer, reader)                 // { like, aliases } or { like: false, wh
   and runtime apart").
 - **A value given made the type's** (crud's create, 2026-12-02: "avro
   checks if that data is compatble with the required schema (additional
-  data dropped, defaults given, ...)"): `resolved` checks it as
-  `compatible` does and makes the value that reading gives, a field the
-  type does not name dropped, one missing given its default (the
-  engine's `clone`); not compatible, it is refused, each place said.
-  What is kept as the type is that value, never the one given.
+  data dropped, defaults given, ...)"): `resolved` is AVRO's resolution,
+  the engine's `clone`: a field the type does not name dropped, one
+  missing given its default; what does not resolve, AVRO's error. What
+  is kept as the type is that value, never the one given.
 - **Read as another, through AVRO's binary**: `readAs` writes the value
   with the writer's type and reads it with the reader's resolver, so
   the rules applied are AVRO's own, not a second implementation of them.
