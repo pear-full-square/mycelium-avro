@@ -74,6 +74,18 @@ test('a value checked for compatibility: read as the type by AVRO\'s resolution,
   t.alike(avro.compatible(type, { answer: [] }).problems.map(p => p.at), ['help'], 'one missing with no default: not compatible')
 })
 
+test('a value resolved to its type: a field it does not name dropped, one missing given its default; not compatible, refused, each place said', (t) => {
+  const type = typeOf(ANSWER)
+  t.alike(plain(avro.resolved(type, { help: 'h', answer: ['x'], more: 1 })), { help: 'h', does: null, answer: ['x'] }, 'the extra dropped, the default given')
+  t.alike(plain(avro.resolved(typeOf({ type: 'record', name: 'a.Outer', fields: [{ name: 'inner', type: ANSWER }] }), { inner: { help: 'h', answer: [], extra: true } })), { inner: { help: 'h', does: null, answer: [] } }, 'all the way down')
+  t.alike(plain(avro.resolved(type, { help: 'h', does: 'it', answer: [] })), { help: 'h', does: 'it', answer: [] }, 'a value of the type: itself')
+  const form = typeOf({ type: 'record', name: 'a.Note', fields: [{ name: 'at', type: { type: 'long', logicalType: 'timestamp-millis' } }, { name: 'doc', type: { type: 'record', name: 'a.doc', logicalType: 'json', fields: [{ name: 'text', type: 'string' }] }, default: { text: '{}' } }] })
+  t.alike(plain(avro.resolved(form, { at: '2026-12-02T10:00:00.000Z', doc: { a: [1, 2] }, more: 1 })), { at: '2026-12-02T10:00:00.000Z', doc: { a: [1, 2] } }, 'the logical types as they are in memory')
+  t.alike(plain(avro.resolved(form, { at: '2026-12-02T10:00:00.000Z' })), { at: '2026-12-02T10:00:00.000Z', doc: {} }, 'a json field\'s default (in AVRO\'s form, its record) given as its value')
+  t.exception(() => avro.resolved(type, { help: 5, answer: [] }), /not a haiccing\.basePackageHelp\.annotateAnswer: help \(string\)/, 'a field of the wrong type: refused, the place said')
+  t.exception(() => avro.resolved(type, { answer: [] }), /help \(string\)/, 'one missing with no default: refused')
+})
+
 test('a JSON value written as one type, read as another: the writer\'s extra skipped, the reader\'s missing from its default, numbers widened', (t) => {
   const writer = typeOf(ANSWER)
   const reader = typeOf({ type: 'record', name: 'org.other.help', fields: [{ name: 'help', type: 'string' }, { name: 'lines', type: 'long', default: 3 }, { name: 'answer', type: { type: 'array', items: 'string' } }] })
