@@ -1,7 +1,7 @@
 // The engine on schemas written for it: nothing stored, nothing encoded
 // to keep; a value is checked, or read as another type.
 import test from 'brittle'
-import * as avro from '../index.js'
+import * as avro from '../../index.js'
 
 const { typeOf, valid, readAs, is, isLike } = avro
 const plain = v => JSON.parse(JSON.stringify(v))
